@@ -22,39 +22,102 @@
   #zw-directory h3 { font-size:12px; font-weight:400; color:var(--muted); margin:27px 0 10px; letter-spacing:.05em; }
   #zw-directory ol { margin:0; padding:0; list-style:none; }
   #zw-directory li a { display:flex; gap:12px; align-items:baseline; padding:10px 8px; margin:0 -8px; color:var(--ink); text-decoration:none; font-size:14px; line-height:1.6; border-radius:2px; }
-  #zw-directory li a span { min-width:21px; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
   #zw-directory li a:hover { background:light-dark(#f2f1eb,#2a2c26); }
   #zw-directory a[aria-current] { color:var(--accent); }
   @media(max-width:480px) { #zw-home { padding:65px 16px 35px; min-height:calc(100svh - 24px); } #zw-home h1 { font-size:28px; } #zw-home .zw-intro { font-size:16px; } #zw-home .zw-name { margin-bottom:25px; } }
 </style>
 <button class="zw-shell zw-menu" id="zw-menu-button" type="button" aria-label="打开学习目录" aria-controls="zw-directory" aria-expanded="false"><span></span><span></span><span></span></button>
+<a class="zw-brand" href="#home" aria-label="知微，返回首页">知微</a>
 <main class="zw-shell" id="zw-home" tabindex="-1" hidden>
-  <p class="zw-name">知微</p>
-  <h1>从零理解 AI，<br>从一次预测开始。</h1>
-  <p class="zw-intro">一步步建立模型，观察它怎样计算、怎样学习，再走向文字与语言模型。用操作追踪真实的计算，让每一个新机制都有来由。</p>
-  <div class="zw-home-actions"><a href="#act-1">从头开始 →</a><button type="button" id="zw-home-directory">浏览目录</button></div>
+  <p class="zw-cover-kicker">一个从预测开始的交互式学习旅程</p>
+  <div class="zw-cover-main">
+    <aside class="zw-book-spine" aria-hidden="true"><strong>知微</strong><span>AI</span></aside>
+    <div class="zw-book-title"><h1 aria-label="从一次预测，理解人工智能。"><span class="zw-book-line" aria-hidden="true">从一次预测，</span><span class="zw-book-line zw-book-emphasis" aria-hidden="true">理解人工智能。</span><span class="zw-cover-cursor" aria-hidden="true"></span></h1></div>
+  </div>
+  <div class="zw-cover-footer">
+    <p class="zw-intro">亲手走过计算、学习与文字生成。</p>
+    <div class="zw-home-actions"><a href="#act-1"><span>开始探索</span><span class="zw-cover-arrow" aria-hidden="true">→</span></a><button type="button" id="zw-home-directory">浏览目录</button></div>
+  </div>
 </main>
-<dialog class="zw-shell" id="zw-directory" aria-labelledby="zw-directory-title">
-  <div class="zw-directory-top"><h2 id="zw-directory-title">学习目录</h2><button class="zw-close" id="zw-directory-close" type="button" aria-label="关闭目录">×</button></div>
-  <nav aria-label="学习章节"><a class="zw-home-link" href="#home">返回首页</a><div id="zw-chapters"></div></nav>
+<dialog class="zw-shell" id="zw-directory" aria-label="课程目录">
+  <div class="zw-directory-tools"><a class="zw-home-link" href="#home">返回首页</a><button class="zw-close" id="zw-directory-close" type="button" aria-label="关闭目录"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button></div>
+  <nav class="zw-directory-content" aria-label="学习章节" tabindex="0"><div id="zw-chapters"></div></nav>
 </dialog>
 <script>
 (() => {
   const home=document.getElementById('zw-home'),scene=document.getElementById('minimal-ai-scene'),menu=document.getElementById('zw-menu-button'),dialog=document.getElementById('zw-directory'),close=document.getElementById('zw-directory-close'),chapters=document.getElementById('zw-chapters');
+  const brand=document.querySelector('.zw-brand'),coverTitle=home.querySelector('.zw-book-title'),coverLines=[...home.querySelectorAll('.zw-book-line')],cursor=home.querySelector('.zw-cover-cursor'),motion=matchMedia('(prefers-reduced-motion: reduce)');
+  const coverCharacters=[];
+  coverLines.forEach(line=>{const value=line.textContent;line.replaceChildren();Array.from(value).forEach(value=>{const span=document.createElement('span');span.className='zw-cover-char';span.textContent=value;line.appendChild(span);coverCharacters.push(span);});});
+  let coverStarted=false,coverDone=false,coverIndex=0,coverTimer=null,coverFrame=null;
+  function coverPositionCursor(){
+    const char=coverIndex?coverCharacters[coverIndex-1]:null,line=char?char.parentElement:coverLines[0],titleBox=coverTitle.getBoundingClientRect(),lineBox=line.getBoundingClientRect(),charBox=char?.getBoundingClientRect(),font=Number.parseFloat(getComputedStyle(line).fontSize);
+    cursor.style.left=((charBox?charBox.right+1:lineBox.left)-titleBox.left)+'px';
+    cursor.style.top=(lineBox.top-titleBox.top+font*.19)+'px';cursor.style.height=font*.95+'px';
+  }
+  function coverFinish(){
+    clearTimeout(coverTimer);coverTimer=null;if(coverFrame!==null)cancelAnimationFrame(coverFrame);coverFrame=null;
+    coverDone=true;coverIndex=coverCharacters.length;coverCharacters.forEach(char=>char.classList.add('is-shown'));home.dataset.coverState='done';
+  }
+  function coverReveal(){
+    coverTimer=null;if(home.hidden||document.hidden||motion.matches){coverFinish();return;}
+    const char=coverCharacters[coverIndex++];char.classList.add('is-shown');coverPositionCursor();
+    if(coverIndex===coverCharacters.length){home.dataset.coverState='settling';coverTimer=setTimeout(coverFinish,1200);return;}
+    coverTimer=setTimeout(coverReveal,char.textContent==='，'?250:90);
+  }
+  function coverStart(){
+    if(coverStarted)return;coverStarted=true;
+    if(motion.matches||document.hidden){coverFinish();return;}
+    home.dataset.coverState='preparing';
+    Promise.resolve(document.fonts?.ready).then(()=>{
+      if(coverDone||home.hidden)return;
+      coverFrame=requestAnimationFrame(()=>{coverFrame=null;if(coverDone||home.hidden)return;home.dataset.coverState='typing';coverPositionCursor();coverTimer=setTimeout(coverReveal,200);});
+    });
+  }
+  addEventListener('resize',()=>{if(coverStarted&&!coverDone&&home.dataset.coverState!=='preparing')coverPositionCursor();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&coverStarted&&!coverDone)coverFinish();});
+  addEventListener('pagehide',()=>{if(coverStarted&&!coverDone)coverFinish();});
+  motion.addEventListener('change',event=>{if(event.matches&&coverStarted&&!coverDone)coverFinish();});
   const groups=[['预测与学习',[
-    '从记录做出预测','让机器改善预测','参数怎样影响误差','调整的步幅','让预测整体平移','两个参数共同调整','为什么用平方衡量误差','沿平方误差下降','直线预测的局限'
+    '预测模型','模型训练','导数','学习率','截距','梯度','均方误差','梯度下降','线性模型'
   ]],['从神经元到神经网络',[
-    '给直线加入转折','让一部分输出归零','权重、偏置与神经元','让输出权重学习','影响怎样逐层传递','整个神经元共同学习','为什么需要第二个神经元','两个分支协调输出','学习转折出现的位置','追踪两条路径的影响','理解层与层的组合','观察一张小神经网络','整张网络一起学习'
+    '非线性模型','ReLU','神经元','输出权重','链式法则','神经元训练','神经元组合','负权重','偏置','反向传播','多层神经网络','前向传播','深度学习'
   ]],['走向文字与上下文',[
-    '从原文得到下一字任务','从用法学习文字表示','从分数得到概率','怎样评价文字预测','让原文改变表示','理解概率之间的竞争','让所有候选共同学习','同一个字，两种上下文','用前文预测下一个字','多个字共同参与预测','两句话各自需要不同份量','这次想找什么：Query 与 Key','让词的表示结合上下文','同一份表示怎样生成 Q 和 K','把各位置的 Q 和 K 排起来','逐格形成匹配分数表','每个位置各自分配读取份量','按权重读入信息：Value','准备传递的内容：V 的共享变换','把上下文补回原表示','回放一轮上下文更新','让位置参与计算','预测时只能读取已知内容','把上下文表示变成下一词概率','让正确答案调整读出权重','把反馈送回上下文表示','读入的内容收到多少反馈','内容不变，重新分配读取份额','把读取反馈传回匹配分数','同一个 Q 收到多条路径的反馈','固定 Q，把反馈传回每份 K','让生成 K 的共享权重学习','学习更有用的匹配方式','让选择与表达共同学习','让不同前文共同训练','让预测接成文字','让概率成为选择的机会','温度怎样改变选择','让整段原文共同训练模型','让模型学会结束'
+    'Token','Embedding','Softmax','交叉熵','Embedding训练','Softmax梯度','词表训练','多样本训练','下一Token预测','上下文向量','加权求和','自注意力','上下文更新','Q/K投影','Q/K矩阵','匹配分数','注意力权重','Value','Value投影','残差连接','注意力计算','位置编码','因果注意力','读出层','读出层训练','上下文梯度','Value梯度','注意力权重梯度','匹配分数梯度','Query梯度','Key梯度','Key投影','Query投影','联合训练','批量训练','自回归生成','随机采样','温度','语言模型训练','EOS'
   ]]];
-  let number=0,opener=menu,previousOverflow='';
-  groups.forEach(([title,items])=>{const h=document.createElement('h3');h.textContent=title;chapters.appendChild(h);const list=document.createElement('ol');items.forEach(label=>{number++;const li=document.createElement('li'),a=document.createElement('a'),n=document.createElement('span');a.href='#act-'+number;a.dataset.chapter=number;n.textContent=String(number).padStart(2,'0');a.append(n,document.createTextNode(label));li.appendChild(a);list.appendChild(li);});chapters.appendChild(list);});
-  function route(){const hash=location.hash,isHome=!hash||hash==='#home';home.hidden=!isHome;scene.hidden=isHome;const match=hash.match(/^#act-(\d+)(?:-|$)/),current=match?Number(match[1]):null;dialog.querySelectorAll('a').forEach(a=>{a.removeAttribute('aria-current');if((isHome&&a.hash==='#home')||Number(a.dataset.chapter)===current)a.setAttribute('aria-current','page');});}
-  function open(button){opener=button;previousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';dialog.showModal();menu.setAttribute('aria-expanded','true');close.focus();dialog.querySelector('a[aria-current]')?.scrollIntoView({block:'nearest'});}
-  menu.addEventListener('click',()=>open(menu));document.getElementById('zw-home-directory').addEventListener('click',event=>open(event.currentTarget));close.addEventListener('click',()=>dialog.close());
-  dialog.addEventListener('close',()=>{document.body.style.overflow=previousOverflow;menu.setAttribute('aria-expanded','false');opener.focus();});
-  dialog.addEventListener('click',event=>{const link=event.target.closest('a');if(link){dialog.close();if(link.hash===location.hash)window.dispatchEvent(new HashChangeEvent('hashchange'));}if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();}});
+  let number=0,displayNumber=0,opener=menu,previousOverflow='',drawerAnimation=null,drawerClosing=false,drawerDestination=null;
+  groups.forEach(([title,items])=>{const h=document.createElement('h3');h.textContent=title;chapters.appendChild(h);const list=document.createElement('ol');items.forEach(label=>{number++;if(number>=35&&number<=43||number>=45&&number<=47)return;const li=document.createElement('li'),a=document.createElement('a'),index=document.createElement('span');a.href=number===44?'#act-44-recut':'#act-'+number;a.dataset.chapter=number;index.className='zw-chapter-number';index.setAttribute('aria-hidden','true');index.textContent=String(++displayNumber).padStart(2,'0');a.append(index,document.createTextNode(label));li.appendChild(a);list.appendChild(li);});chapters.appendChild(list);});
+  function route(){const hash=location.hash,isHome=!hash||hash==='#home';home.hidden=!isHome;scene.hidden=isHome;brand.hidden=isHome;if(isHome)coverStart();else if(coverStarted&&!coverDone)coverFinish();const match=hash.match(/^#act-(\d+)(?:-|$)/),chapter=match?Number(match[1]):null,current=chapter>=34&&chapter<=43?34:chapter>=44&&chapter<=47?44:chapter;dialog.querySelectorAll('a').forEach(a=>{a.removeAttribute('aria-current');if((isHome&&a.hash==='#home')||Number(a.dataset.chapter)===current)a.setAttribute('aria-current','page');});}
+  function drawerCancel(){const animation=drawerAnimation;drawerAnimation=null;animation?.cancel();}
+  function drawerMove(from,to,closing){
+    drawerCancel();dialog.dataset.drawerState=closing?'closing':'opening';
+    if(motion.matches){if(closing)dialog.close();else dialog.dataset.drawerState='open';return;}
+    const animation=dialog.animate([{transform:from},{transform:to}],{duration:closing?220:320,easing:closing?'cubic-bezier(.4,0,.6,1)':'cubic-bezier(.22,1,.36,1)',fill:'both'});drawerAnimation=animation;
+    animation.finished.then(()=>{if(drawerAnimation!==animation)return;if(closing){dialog.close();}else{drawerCancel();dialog.dataset.drawerState='open';}}).catch(()=>{});
+  }
+  function open(button){
+    if(coverStarted&&!coverDone)coverFinish();opener=button;drawerDestination=null;
+    const from=dialog.open?getComputedStyle(dialog).transform:'translateX(-100%)';drawerClosing=false;
+    if(!dialog.open){previousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';dialog.showModal();}
+    menu.setAttribute('aria-expanded','true');close.focus({preventScroll:true});
+    const content=dialog.querySelector('.zw-directory-content'),selected=chapters.querySelector('a[aria-current]');if(selected)content.scrollTop+=selected.getBoundingClientRect().top-content.getBoundingClientRect().top-(content.clientHeight-selected.offsetHeight)/2;else content.scrollTop=0;
+    drawerMove(from==='none'?'translateX(0)':from,'translateX(0)',false);
+  }
+  function drawerClose(destination=null){
+    if(!dialog.open)return;if(destination!==null)drawerDestination=destination;if(drawerClosing)return;
+    drawerClosing=true;const from=getComputedStyle(dialog).transform;
+    drawerMove(from==='none'?'translateX(0)':from,'translateX(-100%)',true);
+  }
+  menu.addEventListener('click',()=>open(menu));document.getElementById('zw-home-directory').addEventListener('click',event=>open(event.currentTarget));close.addEventListener('click',()=>drawerClose());
+  dialog.addEventListener('cancel',event=>{event.preventDefault();drawerClose();});
+  dialog.addEventListener('close',()=>{
+    drawerCancel();drawerClosing=false;dialog.dataset.drawerState='closed';document.body.style.overflow=previousOverflow;menu.setAttribute('aria-expanded','false');
+    const destination=drawerDestination;drawerDestination=null;
+    if(destination!==null){if(destination===location.hash)window.dispatchEvent(new HashChangeEvent('hashchange'));else location.hash=destination;}
+    else opener.focus({preventScroll:true});
+  });
+  dialog.addEventListener('click',event=>{const link=event.target.closest('a');if(link?.hash){event.preventDefault();drawerClose(link.hash);return;}if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)drawerClose();}});
+  motion.addEventListener('change',event=>{if(event.matches&&dialog.open&&drawerAnimation){if(drawerClosing)dialog.close();else{drawerCancel();dialog.dataset.drawerState='open';}}});
   scene.tabIndex=-1;
   addEventListener('hashchange',()=>{route();window.scrollTo(0,0);requestAnimationFrame(()=>(home.hidden?scene:home).focus({preventScroll:true}));});route();
 })();
